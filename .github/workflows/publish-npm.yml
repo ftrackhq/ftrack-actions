@@ -69,19 +69,23 @@ jobs:
         # Default to latest
       - run: echo "NPM_TAG=latest" >> $GITHUB_ENV
 
+        # Ref values are read from the runner's GITHUB_REF / GITHUB_REF_NAME env vars
+        # (same values as github.ref / github.ref_name) rather than templated into the
+        # scripts, so a crafted branch or tag name can't inject shell commands.
+
         # If tag sha is not the latest in the main branch, publish it to as tag name
-      - run: if [ "$(git rev-parse origin/main)" != "$(git rev-parse ${{ github.ref }})" ]; then echo "NPM_TAG=${{ github.ref_name }}" >> $GITHUB_ENV; fi
+      - run: if [ "$(git rev-parse origin/main)" != "$(git rev-parse "$GITHUB_REF")" ]; then echo "NPM_TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"; fi
 
         # If tag is prerelease tag, publish to prerelease channel (i.e, 1.0.0-alpha.1 -> alpha)
       - if: startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-')
-        run: echo "NPM_TAG=$(echo ${{ github.ref_name }} | grep -Eo "\-[a-z]+" | sed "s/^-//g")" >> $GITHUB_ENV
+        run: echo "NPM_TAG=$(echo "$GITHUB_REF_NAME" | grep -Eo "\-[a-z]+" | sed "s/^-//g")" >> "$GITHUB_ENV"
 
         # ########## BUMP PACKAGE VERSION ##########
 
         # Add tag to package.json and run publish script
       - if: startsWith(github.ref, 'refs/tags/v')
-        run: npm version --no-git-tag-version ${{ github.ref_name }}
+        run: npm version --no-git-tag-version "$GITHUB_REF_NAME"
 
         # ############# PUBLISH TO NPM #############
 
-      - run: yarn npm publish --access public --tag ${{ env.NPM_TAG }} --provenance
+      - run: yarn npm publish --access public --tag "$NPM_TAG" --provenance
